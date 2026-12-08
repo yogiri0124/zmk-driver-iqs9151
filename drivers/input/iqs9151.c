@@ -1943,17 +1943,52 @@ static int iqs9151_read_frame(const struct iqs9151_config *cfg,
     return 0;
 }
 
-/* Report INPUT_BTN_TOUCH only when the touch state changes (CONFIG_INPUT_IQS9151_REPORT_TOUCH). */
-static void iqs9151_report_touch(struct iqs9151_data *data, bool touching) {
+#ifdef CONFIG_INPUT_IQS9151_REPORT_TOUCH_POSITION
+/* Report where the first finger touched down, once per touch, just before INPUT_BTN_TOUCH (value 1):
+ * INPUT_EV_ABS / INPUT_ABS_MISC, value = (x << 16) | y, x and y in 0..1000 (per mille of the
+ * configured resolution, after the chip's FLIP/SWITCH_XY settings). No sync, so it travels with
+ * the INPUT_BTN_TOUCH that follows. Skipped when the first frame has no valid finger 1 position. */
+static void iqs9151_report_touch_position(struct iqs9151_data *data,
+                                          const struct iqs9151_frame *frame) {
+    if (frame == NULL || !iqs9151_finger1_valid(frame)) {
+        return;
+    }
+#ifdef CONFIG_INPUT_IQS9151_TEST
+    if (iqs9151_test_hook.hook != NULL) {
+        return;
+    }
+#endif
+    const uint32_t res_x = MAX(CONFIG_INPUT_IQS9151_RESOLUTION_X, 1);
+    const uint32_t res_y = MAX(CONFIG_INPUT_IQS9151_RESOLUTION_Y, 1);
+    const uint32_t x = MIN((uint32_t)frame->finger1_x * 1000U / res_x, 1000U);
+    const uint32_t y = MIN((uint32_t)frame->finger1_y * 1000U / res_y, 1000U);
+
+    input_report(data->dev, INPUT_EV_ABS, INPUT_ABS_MISC, (int32_t)((x << 16) | y), false,
+                 K_FOREVER);
+}
+#endif
+
+/* Report INPUT_BTN_TOUCH only when the touch state changes (CONFIG_INPUT_IQS9151_REPORT_TOUCH).
+ * frame is the frame in which the touch started (NULL when there is none: release, reset). */
+static void iqs9151_report_touch(struct iqs9151_data *data, bool touching,
+                                 const struct iqs9151_frame *frame) {
 #ifdef CONFIG_INPUT_IQS9151_REPORT_TOUCH
     if (data->touch_reported == touching) {
         return;
     }
     data->touch_reported = touching;
+#ifdef CONFIG_INPUT_IQS9151_REPORT_TOUCH_POSITION
+    if (touching) {
+        iqs9151_report_touch_position(data, frame);
+    }
+#else
+    ARG_UNUSED(frame);
+#endif
     iqs9151_report_key_event(data->dev, INPUT_BTN_TOUCH, touching, true, K_FOREVER);
 #else
     ARG_UNUSED(data);
     ARG_UNUSED(touching);
+    ARG_UNUSED(frame);
 #endif
 }
 
@@ -1967,7 +2002,7 @@ static bool iqs9151_handle_show_reset(struct iqs9151_data *data,
 
     LOG_WRN("SHOW_RESET detected: info=0x%04x", frame->info_flags);
     iqs9151_reset_gesture_states(data, dev, true);
-    iqs9151_report_touch(data, false);
+    iqs9151_report_touch(data, false, NULL);
     iqs9151_inertia_cancel(&data->inertia_scroll, &data->inertia_scroll_work);
     iqs9151_inertia_cancel(&data->inertia_cursor, &data->inertia_cursor_work);
     iqs9151_ema_reset(&data->scroll_ema_x_fp, &data->scroll_ema_y_fp);
@@ -2247,7 +2282,7 @@ static void iqs9151_process_frame(struct iqs9151_data *data,
 
     /* Touch press is reported before this frame's motion/gesture events. */
     if (frame->finger_count > 0U) {
-        iqs9151_report_touch(data, true);
+        iqs9151_report_touch(data, true, frame);
     }
 
     released_from_hold =
@@ -2289,7 +2324,7 @@ static void iqs9151_process_frame(struct iqs9151_data *data,
 
     /* Touch release is reported after this frame's release/gesture events. */
     if (frame->finger_count == 0U) {
-        iqs9151_report_touch(data, false);
+        iqs9151_report_touch(data, false, NULL);
     }
 }
 
