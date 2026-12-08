@@ -1945,8 +1945,8 @@ static int iqs9151_read_frame(const struct iqs9151_config *cfg,
 
 #ifdef CONFIG_INPUT_IQS9151_REPORT_TOUCH_POSITION
 /* Report where the first finger touched down, once per touch, just before INPUT_BTN_TOUCH (value 1):
- * INPUT_EV_ABS / INPUT_ABS_MISC, value = (x << 16) | y, x and y in 0..1000 (per mille of the
- * configured resolution, after the chip's FLIP/SWITCH_XY settings). No sync, so it travels with
+ * INPUT_EV_ABS / INPUT_ABS_X, then INPUT_EV_ABS / INPUT_ABS_Y, each 0..1000 (per mille of the
+ * configured resolution, after the chip's FLIP/SWITCH_XY settings). No sync, so they travel with
  * the INPUT_BTN_TOUCH that follows. Skipped when the first frame has no valid finger 1 position. */
 static void iqs9151_report_touch_position(struct iqs9151_data *data,
                                           const struct iqs9151_frame *frame) {
@@ -1963,8 +1963,8 @@ static void iqs9151_report_touch_position(struct iqs9151_data *data,
     const uint32_t x = MIN((uint32_t)frame->finger1_x * 1000U / res_x, 1000U);
     const uint32_t y = MIN((uint32_t)frame->finger1_y * 1000U / res_y, 1000U);
 
-    input_report(data->dev, INPUT_EV_ABS, INPUT_ABS_MISC, (int32_t)((x << 16) | y), false,
-                 K_FOREVER);
+    input_report_abs(data->dev, INPUT_ABS_X, (int32_t)x, false, K_FOREVER);
+    input_report_abs(data->dev, INPUT_ABS_Y, (int32_t)y, false, K_FOREVER);
 }
 #endif
 

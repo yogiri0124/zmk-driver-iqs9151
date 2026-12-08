@@ -31,16 +31,16 @@ config INPUT_IQS9151_REPORT_TOUCH
       (e.g. keeping an auto mouse layer active while a finger rests on the pad).
 
 config INPUT_IQS9151_REPORT_TOUCH_POSITION
-    bool "Report where the touch started (INPUT_EV_ABS / INPUT_ABS_MISC)"
+    bool "Report where the touch started (INPUT_ABS_X / INPUT_ABS_Y)"
     default n
     depends on INPUT_IQS9151_REPORT_TOUCH
     help
       Just before INPUT_BTN_TOUCH (value 1), report the position of the first finger once:
-      INPUT_EV_ABS with code INPUT_ABS_MISC and value (x << 16) | y, where x and y are
-      0..1000 (per mille of INPUT_IQS9151_RESOLUTION_X / _Y). The event has no sync.
-      It is meant for input processors that act on the zone a touch started in; put such
+      INPUT_EV_ABS with code INPUT_ABS_X, then INPUT_ABS_Y, each 0..1000 (per mille of
+      INPUT_IQS9151_RESOLUTION_X / _Y). The events have no sync.
+      They are meant for input processors that act on the zone a touch started in; put such
       a processor before anything that would treat INPUT_EV_ABS as pointer movement
-      (ZMK's input listener does), and have it stop the event.
+      (ZMK's input listener does), and have it stop the events.
 
 config INPUT_IQS9151_INIT_PRIORITY
     int "IQS9151 init priority"
